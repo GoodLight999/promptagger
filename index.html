@@ -208,10 +208,17 @@
         padding: 16px 28px;
         display: flex;
         align-items: center;
-        gap: 20px;
+        justify-content: space-between;
         border-bottom: 1px solid var(--border-color);
         background: rgba(3, 7, 18, 0.4);
         backdrop-filter: var(--glass-blur);
+        gap: 16px;
+      }
+
+      .header-left {
+        display: flex;
+        align-items: center;
+        gap: 20px;
       }
 
       .header-title h1 {
@@ -222,6 +229,12 @@
       .header-title p {
         font-size: 0.8rem;
         color: var(--text-secondary);
+      }
+
+      .header-right {
+        display: flex;
+        align-items: center;
+        gap: 12px;
       }
 
       .content-body {
@@ -297,6 +310,28 @@
       .btn-secondary:hover {
         background-color: rgba(255, 255, 255, 0.08);
         border-color: var(--text-secondary);
+      }
+
+      .lang-btn {
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: var(--text-secondary);
+        width: 38px;
+        height: 38px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--border-color);
+        border-radius: 10px;
+        background: transparent;
+        cursor: pointer;
+        transition: all var(--transition-fast);
+      }
+
+      .lang-btn:hover {
+        border-color: var(--accent-primary);
+        color: var(--text-primary);
+        box-shadow: 0 0 10px var(--accent-primary-glow);
       }
 
       /* Drop Zone */
@@ -890,11 +925,11 @@
         
         <div class="sidebar-content">
           <div class="section-title">
-            <span>閲覧履歴</span>
-            <button class="text-btn" id="clear-history-btn">クリア</button>
+            <span data-i18n="historyTitle">閲覧履歴</span>
+            <button class="text-btn" id="clear-history-btn" data-i18n="historyClear">クリア</button>
           </div>
           <div class="history-list" id="history-list">
-            <div class="empty-history">履歴はありません</div>
+            <div class="empty-history" data-i18n="historyEmpty">履歴はありません</div>
           </div>
         </div>
       </aside>
@@ -903,12 +938,17 @@
       <main class="main-content">
         <!-- ヘッダー -->
         <header class="main-header">
-          <button class="icon-btn" id="open-sidebar-btn" title="サイドバーを開く">
-            <span class="material-symbols-rounded">menu</span>
-          </button>
-          <div class="header-title">
-            <h1>AI生成画像タグビューア</h1>
-            <p>画像をドロップして、プロンプトや生成パラメータを解析します (PNG, JPEG, WebP対応)</p>
+          <div class="header-left">
+            <button class="icon-btn" id="open-sidebar-btn" title="サイドバーを開く">
+              <span class="material-symbols-rounded">menu</span>
+            </button>
+            <div class="header-title">
+              <h1 data-i18n="appTitle">AI生成画像タグビューア</h1>
+              <p data-i18n="appSubtitle">画像をドロップして、プロンプトや生成パラメータを解析します (PNG, JPEG, WebP対応)</p>
+            </div>
+          </div>
+          <div class="header-right">
+            <button class="lang-btn" id="lang-btn" title="Switch Language">EN</button>
           </div>
         </header>
 
@@ -923,9 +963,9 @@
                 <div class="upload-icon-wrapper">
                   <span class="material-symbols-rounded upload-icon">cloud_upload</span>
                 </div>
-                <h3>画像をドラッグ＆ドロップ</h3>
-                <p>または <span>ファイルを選択</span></p>
-                <span class="support-format">ローカル処理のため安全に解析できます</span>
+                <h3 data-i18n="dropTitle">画像をドラッグ＆ドロップ</h3>
+                <p><span data-i18n="dropOr">または</span> <span data-i18n="dropSelect" style="text-decoration: underline; color: var(--accent-primary);">ファイルを選択</span></p>
+                <span class="support-format" data-i18n="dropSafety">ローカル処理のため安全に解析できます</span>
               </div>
               <div class="preview-container" id="preview-container" style="display: none;">
                 <img id="image-preview" src="" alt="Preview" />
@@ -939,7 +979,7 @@
           <!-- ローディング表示 -->
           <div class="loader-container" id="loader" style="display: none;">
             <div class="spinner"></div>
-            <p>メタデータを解析中...</p>
+            <p data-i18n="analyzing">メタデータを解析中...</p>
           </div>
 
           <!-- 解析結果セクション -->
@@ -954,7 +994,7 @@
               <div class="result-actions" id="comfy-actions" style="display: none;">
                 <button class="btn btn-secondary" id="export-workflow-btn">
                   <span class="material-symbols-rounded">download_for_offline</span>
-                  ComfyUI ワークフローをDL
+                  <span data-i18n="dlWorkflow">ComfyUI ワークフローをDL</span>
                 </button>
               </div>
             </div>
@@ -964,12 +1004,12 @@
               <div class="card-header">
                 <div class="card-title">
                   <span class="material-symbols-rounded icon-prompt">description</span>
-                  <h3>プロンプト (Prompt)</h3>
+                  <h3 data-i18n="promptLabel">プロンプト (Prompt)</h3>
                 </div>
                 <div class="card-actions">
                   <button class="btn btn-secondary btn-sm" id="copy-prompt-btn">
                     <span class="material-symbols-rounded" style="font-size: 0.95rem;">content_copy</span>
-                    コピー
+                    <span data-i18n="copyBtn">コピー</span>
                   </button>
                 </div>
               </div>
@@ -984,12 +1024,12 @@
               <div class="card-header">
                 <div class="card-title">
                   <span class="material-symbols-rounded icon-negative">block</span>
-                  <h3>ネガティブプロンプト (Negative Prompt)</h3>
+                  <h3 data-i18n="negPromptLabel">ネガティブプロンプト (Negative Prompt)</h3>
                 </div>
                 <div class="card-actions">
                   <button class="btn btn-secondary btn-sm" id="copy-neg-btn">
                     <span class="material-symbols-rounded" style="font-size: 0.95rem;">content_copy</span>
-                    コピー
+                    <span data-i18n="copyBtn">コピー</span>
                   </button>
                 </div>
               </div>
@@ -1003,7 +1043,7 @@
             <div class="parameter-grid">
               <!-- Seed -->
               <div class="param-card" id="param-seed-card">
-                <div class="param-label">Seed</div>
+                <div class="param-label" data-i18n="paramSeed">Seed</div>
                 <div class="param-value-container">
                   <span class="param-value" id="param-seed">-</span>
                   <button class="copy-param-btn" data-copy-target="param-seed" title="コピー">
@@ -1013,7 +1053,7 @@
               </div>
               <!-- Steps -->
               <div class="param-card">
-                <div class="param-label">Steps</div>
+                <div class="param-label" data-i18n="paramSteps">Steps</div>
                 <div class="param-value-container">
                   <span class="param-value" id="param-steps">-</span>
                   <button class="copy-param-btn" data-copy-target="param-steps" title="コピー">
@@ -1023,7 +1063,7 @@
               </div>
               <!-- CFG Scale -->
               <div class="param-card">
-                <div class="param-label">CFG Scale</div>
+                <div class="param-label" data-i18n="paramCfg">CFG Scale</div>
                 <div class="param-value-container">
                   <span class="param-value" id="param-cfg">-</span>
                   <button class="copy-param-btn" data-copy-target="param-cfg" title="コピー">
@@ -1033,7 +1073,7 @@
               </div>
               <!-- Sampler -->
               <div class="param-card">
-                <div class="param-label">Sampler / Scheduler</div>
+                <div class="param-label" data-i18n="paramSampler">Sampler / Scheduler</div>
                 <div class="param-value-container">
                   <span class="param-value" id="param-sampler">-</span>
                   <button class="copy-param-btn" data-copy-target="param-sampler" title="コピー">
@@ -1043,7 +1083,7 @@
               </div>
               <!-- Size -->
               <div class="param-card">
-                <div class="param-label">Size</div>
+                <div class="param-label" data-i18n="paramSize">Size</div>
                 <div class="param-value-container">
                   <span class="param-value" id="param-size">-</span>
                   <button class="copy-param-btn" data-copy-target="param-size" title="コピー">
@@ -1053,7 +1093,7 @@
               </div>
               <!-- Model -->
               <div class="param-card model-param-card">
-                <div class="param-label">Model Name</div>
+                <div class="param-label" data-i18n="paramModel">Model Name</div>
                 <div class="param-value-container">
                   <span class="param-value" id="param-model">-</span>
                   <button class="copy-param-btn" data-copy-target="param-model" title="コピー">
@@ -1068,7 +1108,7 @@
               <details class="raw-details">
                 <summary class="accordion-summary">
                   <span class="material-symbols-rounded">code</span>
-                  <span>全メタデータ (RAW)</span>
+                  <span data-i18n="rawLabel">全メタデータ (RAW)</span>
                   <span class="material-symbols-rounded arrow">expand_more</span>
                 </summary>
                 <div class="accordion-content">
@@ -1082,8 +1122,8 @@
           <!-- エラー表示 -->
           <div class="error-container" id="error-container" style="display: none;">
             <span class="material-symbols-rounded error-icon">warning</span>
-            <h3>生成メタデータが見つかりませんでした</h3>
-            <p>この画像にはAIの生成情報（プロンプト等）が埋め込まれていないか、SNS等への保存時に自動削除された可能性があります。</p>
+            <h3 data-i18n="errorTitle">生成メタデータが見つかりませんでした</h3>
+            <p data-i18n="errorDesc">この画像にはAIの生成情報（プロンプト等）が埋め込まれていないか、SNS等への保存時に自動削除された可能性があります。</p>
           </div>
 
         </div>
@@ -1095,9 +1135,123 @@
     <div class="toast" id="toast">コピーしました</div>
 
     <!-- ==========================================================================
-         JavaScript Logic (完全自己完結)
+         JavaScript Logic (完全自己完結 & 多言語化対応)
          ========================================================================== -->
     <script>
+      // --------------------------------------------------------------------------
+      // 0. 多言語対応 (i18n)
+      // --------------------------------------------------------------------------
+      const translations = {
+        ja: {
+          appTitle: "AI生成画像タグビューア",
+          appSubtitle: "画像をドロップして、プロンプトや生成パラメータを解析します (PNG, JPEG, WebP対応)",
+          historyTitle: "閲覧履歴",
+          historyClear: "クリア",
+          historyEmpty: "履歴はありません",
+          dropTitle: "画像をドラッグ＆ドロップ",
+          dropOr: "または",
+          dropSelect: "ファイルを選択",
+          dropSafety: "ローカル処理のため安全に解析できます",
+          analyzing: "メタデータを解析中...",
+          dlWorkflow: "ComfyUI ワークフローをDL",
+          promptLabel: "プロンプト (Prompt)",
+          negPromptLabel: "ネガティブプロンプト (Negative Prompt)",
+          copyBtn: "コピー",
+          paramSeed: "Seed",
+          paramSteps: "Steps",
+          paramCfg: "CFG Scale",
+          paramSampler: "Sampler / Scheduler",
+          paramSize: "Size",
+          paramModel: "Model Name",
+          rawLabel: "全メタデータ (RAW)",
+          errorTitle: "生成メタデータが見つかりませんでした",
+          errorDesc: "この画像にはAIの生成情報（プロンプト等）が埋め込まれていないか、SNS等への保存時に自動削除された可能性があります。",
+          
+          // Toast Notifications
+          toastCopiedAll: "プロンプトをすべてコピーしました",
+          toastCopiedNeg: "ネガティブプロンプトをコピーしました",
+          toastCopiedParam: " をコピーしました",
+          toastCopiedTag: "タグ「{tag}」をコピーしました",
+          toastSavedWorkflow: "ワークフローを保存しました",
+          
+          // Prompt Parsing Warnings
+          promptEmpty: "プロンプトが空です",
+          confirmClearHistory: "閲覧履歴をすべて削除しますか？"
+        },
+        en: {
+          appTitle: "AI Image Metadata Viewer",
+          appSubtitle: "Drop image to analyze prompt and generation parameters (Supports PNG, JPEG, WebP)",
+          historyTitle: "History",
+          historyClear: "Clear",
+          historyEmpty: "No history yet",
+          dropTitle: "Drag & Drop Image Here",
+          dropOr: "or",
+          dropSelect: "browse files",
+          dropSafety: "Processed locally in browser. Safe & private.",
+          analyzing: "Analyzing metadata...",
+          dlWorkflow: "Download Workflow",
+          promptLabel: "Prompt",
+          negPromptLabel: "Negative Prompt",
+          copyBtn: "Copy",
+          paramSeed: "Seed",
+          paramSteps: "Steps",
+          paramCfg: "CFG Scale",
+          paramSampler: "Sampler / Scheduler",
+          paramSize: "Size",
+          paramModel: "Model Name",
+          rawLabel: "All Metadata (RAW)",
+          errorTitle: "No Generation Metadata Found",
+          errorDesc: "This image may not contain AI parameters, or they were stripped when uploading to social media platforms.",
+          
+          // Toast Notifications
+          toastCopiedAll: "Copied all prompt tags to clipboard",
+          toastCopiedNeg: "Copied negative prompt to clipboard",
+          toastCopiedParam: " copied to clipboard",
+          toastCopiedTag: "Copied tag \"{tag}\" to clipboard",
+          toastSavedWorkflow: "ComfyUI workflow JSON downloaded",
+          
+          // Prompt Parsing Warnings
+          promptEmpty: "Prompt is empty",
+          confirmClearHistory: "Are you sure you want to clear all history?"
+        }
+      };
+
+      let currentLang = localStorage.getItem('promptagger_lang') || (navigator.language.startsWith('ja') ? 'ja' : 'en');
+
+      function applyLanguage(lang) {
+        currentLang = lang;
+        localStorage.setItem('promptagger_lang', lang);
+        
+        // 言語ボタンの表示更新 (現在と逆の言語を表示して切り替え可能に)
+        const langBtn = document.getElementById('lang-btn');
+        langBtn.textContent = lang === 'ja' ? 'EN' : 'JP';
+        
+        // ドキュメント内の翻訳適用
+        const elements = document.querySelectorAll('[data-i18n]');
+        elements.forEach(el => {
+          const key = el.getAttribute('data-i18n');
+          if (translations[lang] && translations[lang][key]) {
+            // "ファイルを選択"のような特殊タグでHTML要素が子にある場合を考慮
+            if (key === 'dropSelect' || key === 'dropOr') {
+              el.textContent = translations[lang][key];
+            } else {
+              el.textContent = translations[lang][key];
+            }
+          }
+        });
+        
+        // プレースホルダーやタイトル属性などの書き換え
+        document.title = lang === 'ja' ? 'PrompTagger - AI生成画像メタデータビューア' : 'PrompTagger - AI Image Metadata Viewer';
+        
+        // 履歴をリロード
+        loadHistory();
+      }
+
+      document.getElementById('lang-btn').addEventListener('click', () => {
+        const nextLang = currentLang === 'ja' ? 'en' : 'ja';
+        applyLanguage(nextLang);
+      });
+
       // --------------------------------------------------------------------------
       // 1. IndexedDB 履歴管理ロジック
       // --------------------------------------------------------------------------
@@ -1837,7 +1991,8 @@
 
           badge.addEventListener('click', (e) => {
             e.stopPropagation();
-            copyToClipboard(trimmed, `タグ「${trimmed}」をコピーしました`);
+            const msg = translations[currentLang].toastCopiedTag.replace('{tag}', trimmed);
+            copyToClipboard(trimmed, msg);
           });
           container.appendChild(badge);
         });
@@ -1949,7 +2104,7 @@
         });
       }
 
-      function copyToClipboard(text, successMsg = 'コピーしました') {
+      function copyToClipboard(text, successMsg = 'Copied') {
         navigator.clipboard.writeText(text).then(() => {
           showToast(successMsg);
         }).catch(err => console.error(err));
@@ -1963,11 +2118,11 @@
       }
 
       document.getElementById('copy-prompt-btn').addEventListener('click', () => {
-        copyToClipboard(promptRawTextarea.value, 'プロンプトをすべてコピーしました');
+        copyToClipboard(promptRawTextarea.value, translations[currentLang].toastCopiedAll);
       });
 
       document.getElementById('copy-neg-btn').addEventListener('click', () => {
-        copyToClipboard(negRawTextarea.value, 'ネガティブプロンプトをコピーしました');
+        copyToClipboard(negRawTextarea.value, translations[currentLang].toastCopiedNeg);
       });
 
       document.querySelectorAll('.copy-param-btn').forEach(btn => {
@@ -1976,7 +2131,8 @@
           const targetId = btn.getAttribute('data-copy-target');
           const valueEl = document.getElementById(targetId);
           if (valueEl && valueEl.textContent && valueEl.textContent !== '-') {
-            copyToClipboard(valueEl.textContent, `${btn.parentElement.previousElementSibling.textContent} をコピーしました`);
+            const labelText = btn.parentElement.previousElementSibling.textContent;
+            copyToClipboard(valueEl.textContent, labelText + translations[currentLang].toastCopiedParam);
           }
         });
       });
@@ -1994,7 +2150,7 @@
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
-        showToast('ワークフローを保存しました');
+        showToast(translations[currentLang].toastSavedWorkflow);
       });
 
       // Load & Render History
@@ -2002,7 +2158,7 @@
         const history = await getHistory();
         historyList.innerHTML = '';
         if (history.length === 0) {
-          historyList.innerHTML = '<div class="empty-history">履歴はありません</div>';
+          historyList.innerHTML = `<div class="empty-history">${translations[currentLang].historyEmpty}</div>`;
           return;
         }
 
@@ -2022,7 +2178,7 @@
                 <span>${dateStr}</span>
               </div>
             </div>
-            <button class="history-item-del-btn" title="削除">
+            <button class="history-item-del-btn" title="Delete">
               <span class="material-symbols-rounded" style="font-size: 1.1rem;">delete</span>
             </button>
           `;
@@ -2049,14 +2205,14 @@
       }
 
       clearHistoryBtn.addEventListener('click', async () => {
-        if (confirm('閲覧履歴をすべて削除しますか？')) {
+        if (confirm(translations[currentLang].confirmClearHistory)) {
           await clearAllHistory();
           loadHistory();
         }
       });
 
       // Init
-      loadHistory();
+      applyLanguage(currentLang);
     </script>
   </body>
 </html>
