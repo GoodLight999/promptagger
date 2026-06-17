@@ -1,0 +1,2062 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PrompTagger - AI Image Metadata Viewer</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Google Material Symbols -->
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+
+    <!-- ExifReader (CDN経由で読み込み、ダブルクリック起動でも動作) -->
+    <script src="https://cdn.jsdelivr.net/npm/exifreader@4.41.0/dist/exif-reader.js"></script>
+
+    <style>
+      /* ==========================================================================
+         Design System & Global Variables (サイバー・ダーク・プレミアム)
+         ========================================================================== */
+      :root {
+        --font-family: 'Outfit', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        
+        --bg-app: #030712;
+        --bg-sidebar: #090d16;
+        --bg-card: rgba(17, 24, 39, 0.7);
+        --bg-card-hover: rgba(31, 41, 55, 0.8);
+        
+        --border-color: rgba(255, 255, 255, 0.08);
+        --border-color-active: rgba(99, 102, 241, 0.4);
+        
+        --text-primary: #f8fafc;
+        --text-secondary: #94a3b8;
+        --text-muted: #4b5563;
+        
+        /* Neon Colors */
+        --accent-primary: #6366f1; /* Indigo */
+        --accent-primary-glow: rgba(99, 102, 241, 0.25);
+        --accent-secondary: #06b6d4; /* Cyan */
+        --accent-secondary-glow: rgba(6, 182, 212, 0.25);
+        --accent-tertiary: #ec4899; /* Pink */
+        --accent-success: #10b981; /* Green */
+        --accent-warning: #f59e0b; /* Amber */
+        --accent-error: #ef4444; /* Red */
+        
+        /* Tag Classification Colors */
+        --tag-bg-quality: rgba(245, 158, 11, 0.12);
+        --tag-border-quality: rgba(245, 158, 11, 0.3);
+        --tag-text-quality: #fbbf24;
+        
+        --tag-bg-char: rgba(6, 182, 212, 0.12);
+        --tag-border-char: rgba(6, 182, 212, 0.3);
+        --tag-text-char: #22d3ee;
+        
+        --tag-bg-body: rgba(236, 72, 153, 0.12);
+        --tag-border-body: rgba(236, 72, 153, 0.3);
+        --tag-text-body: #f472b6;
+        
+        --tag-bg-clothing: rgba(16, 185, 129, 0.12);
+        --tag-border-clothing: rgba(16, 185, 129, 0.3);
+        --tag-text-clothing: #34d399;
+        
+        --tag-bg-scene: rgba(139, 92, 246, 0.12);
+        --tag-border-scene: rgba(139, 92, 246, 0.3);
+        --tag-text-scene: #a78bfa;
+        
+        --tag-bg-general: rgba(255, 255, 255, 0.05);
+        --tag-border-general: rgba(255, 255, 255, 0.12);
+        --tag-text-general: #e2e8f0;
+
+        --tag-bg-negative: rgba(239, 68, 68, 0.1);
+        --tag-border-negative: rgba(239, 68, 68, 0.3);
+        --tag-text-negative: #f87171;
+
+        --glass-blur: blur(20px);
+        --glass-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.7);
+        
+        --transition-fast: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        --transition-normal: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      /* ==========================================================================
+         Reset & Global Style
+         ========================================================================== */
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: var(--font-family);
+        background-color: var(--bg-app);
+        color: var(--text-primary);
+        min-height: 100vh;
+        overflow: hidden;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        background-image: 
+          radial-gradient(circle at 80% 20%, rgba(99, 102, 241, 0.08) 0%, transparent 45%),
+          radial-gradient(circle at 15% 85%, rgba(6, 182, 212, 0.06) 0%, transparent 40%);
+      }
+
+      /* Layout */
+      .app-container {
+        display: flex;
+        width: 100vw;
+        height: 100vh;
+        position: relative;
+        overflow: hidden;
+      }
+
+      /* Sidebar (History) */
+      .sidebar {
+        width: 320px;
+        height: 100%;
+        background-color: var(--bg-sidebar);
+        border-right: 1px solid var(--border-color);
+        display: flex;
+        flex-direction: column;
+        transition: transform var(--transition-normal), margin-left var(--transition-normal);
+        z-index: 100;
+        flex-shrink: 0;
+      }
+
+      .sidebar.closed {
+        margin-left: -320px;
+        width: 0;
+        border-right: none;
+      }
+
+      .sidebar-header {
+        padding: 20px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid var(--border-color);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .brand h2 {
+        font-size: 1.15rem;
+        background: linear-gradient(135deg, var(--text-primary) 0%, var(--text-secondary) 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+
+      .logo-icon {
+        font-size: 1.6rem;
+        background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+
+      .sidebar-content {
+        flex: 1;
+        overflow-y: auto;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .section-title {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-muted);
+        font-weight: 700;
+      }
+
+      .history-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .empty-history {
+        padding: 30px 20px;
+        text-align: center;
+        color: var(--text-muted);
+        font-size: 0.85rem;
+        border: 1px dashed var(--border-color);
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.01);
+      }
+
+      /* Main Area */
+      .main-content {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        overflow: hidden;
+      }
+
+      .main-header {
+        padding: 16px 28px;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        border-bottom: 1px solid var(--border-color);
+        background: rgba(3, 7, 18, 0.4);
+        backdrop-filter: var(--glass-blur);
+      }
+
+      .header-title h1 {
+        font-size: 1.25rem;
+        margin-bottom: 2px;
+      }
+
+      .header-title p {
+        font-size: 0.8rem;
+        color: var(--text-secondary);
+      }
+
+      .content-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 28px;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+        max-width: 1100px;
+        width: 100%;
+        margin: 0 auto;
+      }
+
+      /* UI Elements */
+      .icon-btn {
+        background: transparent;
+        border: 1px solid var(--border-color);
+        border-radius: 10px;
+        width: 38px;
+        height: 38px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all var(--transition-fast);
+      }
+
+      .icon-btn:hover {
+        background-color: rgba(255, 255, 255, 0.05);
+        border-color: var(--text-secondary);
+      }
+
+      .text-btn {
+        background: transparent;
+        border: none;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--accent-primary);
+        cursor: pointer;
+        transition: color var(--transition-fast);
+      }
+
+      .text-btn:hover {
+        color: var(--accent-secondary);
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 16px;
+        border-radius: 10px;
+        font-weight: 500;
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition: all var(--transition-fast);
+        border: 1px solid transparent;
+      }
+
+      .btn-sm {
+        padding: 5px 10px;
+        font-size: 0.75rem;
+        border-radius: 6px;
+      }
+
+      .btn-secondary {
+        background-color: rgba(255, 255, 255, 0.04);
+        border-color: var(--border-color);
+        color: var(--text-primary);
+      }
+
+      .btn-secondary:hover {
+        background-color: rgba(255, 255, 255, 0.08);
+        border-color: var(--text-secondary);
+      }
+
+      /* Drop Zone */
+      .drop-zone {
+        min-height: 160px;
+        border: 2px dashed var(--border-color);
+        border-radius: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        position: relative;
+        background-color: var(--bg-card);
+        transition: all var(--transition-normal);
+        backdrop-filter: var(--glass-blur);
+        overflow: hidden;
+      }
+
+      .drop-zone:hover {
+        border-color: var(--border-color-active);
+        background-color: rgba(255, 255, 255, 0.01);
+      }
+
+      .drop-zone.dragover {
+        border-color: var(--accent-primary);
+        background-color: rgba(99, 102, 241, 0.06);
+        box-shadow: 0 0 25px var(--accent-primary-glow);
+      }
+
+      .drop-zone-prompt {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        padding: 24px;
+        text-align: center;
+      }
+
+      .upload-icon-wrapper {
+        width: 52px;
+        height: 52px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(6, 182, 212, 0.1) 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgba(255, 255, 255, 0.04);
+      }
+
+      .upload-icon {
+        font-size: 1.8rem;
+        background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+
+      .drop-zone-prompt h3 {
+        font-size: 1rem;
+        font-weight: 600;
+      }
+
+      .drop-zone-prompt p {
+        font-size: 0.85rem;
+        color: var(--text-secondary);
+      }
+
+      .drop-zone-prompt p span {
+        color: var(--accent-primary);
+        font-weight: 500;
+      }
+
+      .support-format {
+        font-size: 0.7rem;
+        color: var(--text-muted);
+      }
+
+      /* Preview Container */
+      .preview-container {
+        width: 100%;
+        max-height: 350px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 12px;
+        position: relative;
+        background-color: rgba(0, 0, 0, 0.2);
+      }
+
+      .preview-container img {
+        max-width: 100%;
+        max-height: 326px;
+        border-radius: 10px;
+        object-fit: contain;
+        box-shadow: var(--glass-shadow);
+      }
+
+      .remove-image-btn {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background-color: rgba(15, 23, 42, 0.8);
+        border: 1px solid var(--border-color);
+        color: var(--text-primary);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all var(--transition-fast);
+        backdrop-filter: blur(4px);
+      }
+
+      .remove-image-btn:hover {
+        background-color: var(--accent-error);
+        border-color: transparent;
+      }
+
+      /* History Items */
+      .history-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px;
+        background-color: rgba(255, 255, 255, 0.01);
+        border: 1px solid var(--border-color);
+        border-radius: 10px;
+        cursor: pointer;
+        transition: all var(--transition-fast);
+        position: relative;
+      }
+
+      .history-item:hover {
+        background-color: rgba(255, 255, 255, 0.04);
+        border-color: rgba(255, 255, 255, 0.2);
+        transform: translateY(-1px);
+      }
+
+      .history-thumb {
+        width: 44px;
+        height: 44px;
+        border-radius: 6px;
+        object-fit: cover;
+        background-color: #000;
+        flex-shrink: 0;
+      }
+
+      .history-info {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .history-filename {
+        font-size: 0.75rem;
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .history-meta {
+        font-size: 0.65rem;
+        color: var(--text-secondary);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .history-item-del-btn {
+        background: transparent;
+        border: none;
+        color: var(--text-muted);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 4px;
+        border-radius: 4px;
+        transition: all var(--transition-fast);
+      }
+
+      .history-item-del-btn:hover {
+        color: var(--accent-error);
+        background-color: rgba(239, 68, 68, 0.1);
+      }
+
+      /* Result Panels */
+      .result-section {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        animation: slideUp var(--transition-normal);
+      }
+
+      @keyframes slideUp {
+        from { opacity: 0; transform: translateY(12px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      .result-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .ai-type-badge-wrapper {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(6, 182, 212, 0.08) 100%);
+        border: 1px solid var(--border-color-active);
+        padding: 6px 12px;
+        border-radius: 10px;
+      }
+
+      .ai-type-badge-wrapper span {
+        font-size: 1.1rem;
+      }
+
+      .ai-type-badge {
+        font-weight: 600;
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        background: linear-gradient(135deg, #a5b4fc 0%, #22d3ee 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+
+      .card {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 14px;
+        padding: 20px;
+        backdrop-filter: var(--glass-blur);
+        box-shadow: var(--glass-shadow);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .card-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .card-title h3 {
+        font-size: 0.95rem;
+        font-weight: 600;
+      }
+
+      .icon-prompt { color: var(--accent-primary); }
+      .icon-negative { color: var(--accent-error); }
+
+      /* Tags */
+      .tag-container {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 4px;
+      }
+
+      .tag-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-size: 0.75rem;
+        font-weight: 500;
+        border: 1px solid transparent;
+        cursor: pointer;
+        transition: all var(--transition-fast);
+        user-select: none;
+      }
+
+      .tag-badge:hover {
+        filter: brightness(1.2);
+        transform: translateY(-1px);
+      }
+
+      .tag-badge.quality {
+        background-color: var(--tag-bg-quality);
+        border-color: var(--tag-border-quality);
+        color: var(--tag-text-quality);
+      }
+      .tag-badge.character {
+        background-color: var(--tag-bg-char);
+        border-color: var(--tag-border-char);
+        color: var(--tag-text-char);
+      }
+      .tag-badge.body {
+        background-color: var(--tag-bg-body);
+        border-color: var(--tag-border-body);
+        color: var(--tag-text-body);
+      }
+      .tag-badge.clothing {
+        background-color: var(--tag-bg-clothing);
+        border-color: var(--tag-border-clothing);
+        color: var(--tag-text-clothing);
+      }
+      .tag-badge.scene {
+        background-color: var(--tag-bg-scene);
+        border-color: var(--tag-border-scene);
+        color: var(--tag-text-scene);
+      }
+      .tag-badge.general {
+        background-color: var(--tag-bg-general);
+        border-color: var(--tag-border-general);
+        color: var(--tag-text-general);
+      }
+      .tag-badge.negative {
+        background-color: var(--tag-bg-negative);
+        border-color: var(--tag-border-negative);
+        color: var(--tag-text-negative);
+      }
+
+      .prompt-textarea {
+        width: 100%;
+        height: 70px;
+        background-color: rgba(15, 23, 42, 0.4);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 10px;
+        font-size: 0.8rem;
+        line-height: 1.4;
+        color: var(--text-secondary);
+        resize: none;
+        outline: none;
+        font-family: monospace;
+      }
+
+      /* Parameter Grid */
+      .parameter-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 12px;
+      }
+
+      .param-card {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        padding: 14px;
+        backdrop-filter: var(--glass-blur);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .param-card:hover {
+        border-color: var(--border-color-active);
+        box-shadow: 0 0 15px rgba(99, 102, 241, 0.05);
+      }
+
+      .param-label {
+        font-size: 0.65rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-secondary);
+      }
+
+      .param-value-container {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .param-value {
+        font-size: 0.9rem;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: var(--text-primary);
+      }
+
+      .copy-param-btn {
+        opacity: 0;
+        background: transparent;
+        border: none;
+        color: var(--text-muted);
+        cursor: pointer;
+        transition: all var(--transition-fast);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 3px;
+        border-radius: 4px;
+      }
+
+      .param-card:hover .copy-param-btn {
+        opacity: 1;
+      }
+
+      .copy-param-btn:hover {
+        color: var(--text-primary);
+        background-color: rgba(255, 255, 255, 0.04);
+      }
+
+      .model-param-card {
+        grid-column: span 2;
+      }
+
+      @media (max-width: 640px) {
+        .model-param-card {
+          grid-column: span 1;
+        }
+      }
+
+      /* Raw Details Accordion */
+      .accordion {
+        width: 100%;
+      }
+
+      .raw-details {
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        background-color: rgba(15, 23, 42, 0.2);
+        overflow: hidden;
+      }
+
+      .accordion-summary {
+        padding: 12px 18px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+        user-select: none;
+        font-weight: 500;
+        font-size: 0.8rem;
+        color: var(--text-secondary);
+        transition: background-color var(--transition-fast);
+        list-style: none;
+      }
+
+      .accordion-summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .accordion-summary:hover {
+        background-color: rgba(255, 255, 255, 0.02);
+        color: var(--text-primary);
+      }
+
+      .accordion-summary .arrow {
+        margin-left: auto;
+        transition: transform var(--transition-fast);
+      }
+
+      .raw-details[open] .accordion-summary .arrow {
+        transform: rotate(180deg);
+      }
+
+      .accordion-content {
+        padding: 16px;
+        border-top: 1px solid var(--border-color);
+        background-color: rgba(0, 0, 0, 0.25);
+        max-height: 300px;
+        overflow-y: auto;
+      }
+
+      .accordion-content pre {
+        font-family: monospace;
+        font-size: 0.75rem;
+        line-height: 1.4;
+        color: var(--text-secondary);
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+
+      /* Loader & Errors */
+      .loader-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        padding: 30px;
+        color: var(--text-secondary);
+      }
+
+      .spinner {
+        width: 36px;
+        height: 36px;
+        border: 3px solid rgba(255, 255, 255, 0.04);
+        border-top-color: var(--accent-primary);
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+
+      .error-container {
+        text-align: center;
+        padding: 30px;
+        border: 1px solid rgba(239, 68, 68, 0.15);
+        background-color: rgba(239, 68, 68, 0.02);
+        border-radius: 14px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        animation: fadeIn 0.3s;
+      }
+
+      .error-icon {
+        font-size: 2.5rem;
+        color: var(--accent-error);
+      }
+
+      .error-container h3 {
+        font-size: 1rem;
+      }
+
+      .error-container p {
+        font-size: 0.8rem;
+        color: var(--text-secondary);
+        max-width: 450px;
+      }
+
+      /* Toast Notification */
+      .toast {
+        position: fixed;
+        bottom: 24px;
+        left: 50%;
+        transform: translateX(-50%) translateY(100px);
+        background-color: #111827;
+        border: 1px solid var(--accent-primary);
+        color: var(--text-primary);
+        padding: 10px 20px;
+        border-radius: 10px;
+        font-size: 0.8rem;
+        font-weight: 500;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+        transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity var(--transition-fast);
+        opacity: 0;
+        z-index: 1000;
+      }
+
+      .toast.show {
+        transform: translateX(-50%) translateY(0);
+        opacity: 1;
+      }
+
+      /* Custom Scrollbar */
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.08);
+        border-radius: 3px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: rgba(255, 255, 255, 0.16);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-container">
+      
+      <!-- サイドバー (履歴) -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+          <div class="brand">
+            <span class="material-symbols-rounded logo-icon">image_search</span>
+            <h2>PrompTagger</h2>
+          </div>
+          <button class="icon-btn" id="close-sidebar-btn" title="サイドバーを閉じる">
+            <span class="material-symbols-rounded">chevron_left</span>
+          </button>
+        </div>
+        
+        <div class="sidebar-content">
+          <div class="section-title">
+            <span>閲覧履歴</span>
+            <button class="text-btn" id="clear-history-btn">クリア</button>
+          </div>
+          <div class="history-list" id="history-list">
+            <div class="empty-history">履歴はありません</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- メインコンテンツ -->
+      <main class="main-content">
+        <!-- ヘッダー -->
+        <header class="main-header">
+          <button class="icon-btn" id="open-sidebar-btn" title="サイドバーを開く">
+            <span class="material-symbols-rounded">menu</span>
+          </button>
+          <div class="header-title">
+            <h1>AI生成画像タグビューア</h1>
+            <p>画像をドロップして、プロンプトや生成パラメータを解析します (PNG, JPEG, WebP対応)</p>
+          </div>
+        </header>
+
+        <!-- メインのスクロールエリア -->
+        <div class="content-body">
+          
+          <!-- アップロード & プレビューセクション -->
+          <section class="upload-section">
+            <div class="drop-zone" id="drop-zone">
+              <input type="file" id="file-input" accept="image/png, image/jpeg, image/jpg, image/webp" style="display: none;" />
+              <div class="drop-zone-prompt" id="drop-prompt">
+                <div class="upload-icon-wrapper">
+                  <span class="material-symbols-rounded upload-icon">cloud_upload</span>
+                </div>
+                <h3>画像をドラッグ＆ドロップ</h3>
+                <p>または <span>ファイルを選択</span></p>
+                <span class="support-format">ローカル処理のため安全に解析できます</span>
+              </div>
+              <div class="preview-container" id="preview-container" style="display: none;">
+                <img id="image-preview" src="" alt="Preview" />
+                <button class="remove-image-btn" id="remove-image-btn" title="画像をクリア">
+                  <span class="material-symbols-rounded">close</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ローディング表示 -->
+          <div class="loader-container" id="loader" style="display: none;">
+            <div class="spinner"></div>
+            <p>メタデータを解析中...</p>
+          </div>
+
+          <!-- 解析結果セクション -->
+          <div class="result-section" id="result-section" style="display: none;">
+            
+            <!-- AIモデルタイプバッジ -->
+            <div class="result-header">
+              <div class="ai-type-badge-wrapper">
+                <span class="material-symbols-rounded">neurology</span>
+                <span class="ai-type-badge" id="ai-type">Stable Diffusion</span>
+              </div>
+              <div class="result-actions" id="comfy-actions" style="display: none;">
+                <button class="btn btn-secondary" id="export-workflow-btn">
+                  <span class="material-symbols-rounded">download_for_offline</span>
+                  ComfyUI ワークフローをDL
+                </button>
+              </div>
+            </div>
+
+            <!-- プロンプト（タグ）エリア -->
+            <div class="card tag-card">
+              <div class="card-header">
+                <div class="card-title">
+                  <span class="material-symbols-rounded icon-prompt">description</span>
+                  <h3>プロンプト (Prompt)</h3>
+                </div>
+                <div class="card-actions">
+                  <button class="btn btn-secondary btn-sm" id="copy-prompt-btn">
+                    <span class="material-symbols-rounded" style="font-size: 0.95rem;">content_copy</span>
+                    コピー
+                  </button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="tag-container" id="prompt-tags"></div>
+                <textarea class="prompt-textarea" id="prompt-raw-text" readonly></textarea>
+              </div>
+            </div>
+
+            <!-- ネガティブプロンプトエリア -->
+            <div class="card tag-card negative-card" id="negative-card-wrapper">
+              <div class="card-header">
+                <div class="card-title">
+                  <span class="material-symbols-rounded icon-negative">block</span>
+                  <h3>ネガティブプロンプト (Negative Prompt)</h3>
+                </div>
+                <div class="card-actions">
+                  <button class="btn btn-secondary btn-sm" id="copy-neg-btn">
+                    <span class="material-symbols-rounded" style="font-size: 0.95rem;">content_copy</span>
+                    コピー
+                  </button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="tag-container" id="neg-tags"></div>
+                <textarea class="prompt-textarea" id="neg-raw-text" readonly></textarea>
+              </div>
+            </div>
+
+            <!-- パラメータグリッド -->
+            <div class="parameter-grid">
+              <!-- Seed -->
+              <div class="param-card" id="param-seed-card">
+                <div class="param-label">Seed</div>
+                <div class="param-value-container">
+                  <span class="param-value" id="param-seed">-</span>
+                  <button class="copy-param-btn" data-copy-target="param-seed" title="コピー">
+                    <span class="material-symbols-rounded" style="font-size: 0.95rem;">content_copy</span>
+                  </button>
+                </div>
+              </div>
+              <!-- Steps -->
+              <div class="param-card">
+                <div class="param-label">Steps</div>
+                <div class="param-value-container">
+                  <span class="param-value" id="param-steps">-</span>
+                  <button class="copy-param-btn" data-copy-target="param-steps" title="コピー">
+                    <span class="material-symbols-rounded" style="font-size: 0.95rem;">content_copy</span>
+                  </button>
+                </div>
+              </div>
+              <!-- CFG Scale -->
+              <div class="param-card">
+                <div class="param-label">CFG Scale</div>
+                <div class="param-value-container">
+                  <span class="param-value" id="param-cfg">-</span>
+                  <button class="copy-param-btn" data-copy-target="param-cfg" title="コピー">
+                    <span class="material-symbols-rounded" style="font-size: 0.95rem;">content_copy</span>
+                  </button>
+                </div>
+              </div>
+              <!-- Sampler -->
+              <div class="param-card">
+                <div class="param-label">Sampler / Scheduler</div>
+                <div class="param-value-container">
+                  <span class="param-value" id="param-sampler">-</span>
+                  <button class="copy-param-btn" data-copy-target="param-sampler" title="コピー">
+                    <span class="material-symbols-rounded" style="font-size: 0.95rem;">content_copy</span>
+                  </button>
+                </div>
+              </div>
+              <!-- Size -->
+              <div class="param-card">
+                <div class="param-label">Size</div>
+                <div class="param-value-container">
+                  <span class="param-value" id="param-size">-</span>
+                  <button class="copy-param-btn" data-copy-target="param-size" title="コピー">
+                    <span class="material-symbols-rounded" style="font-size: 0.95rem;">content_copy</span>
+                  </button>
+                </div>
+              </div>
+              <!-- Model -->
+              <div class="param-card model-param-card">
+                <div class="param-label">Model Name</div>
+                <div class="param-value-container">
+                  <span class="param-value" id="param-model">-</span>
+                  <button class="copy-param-btn" data-copy-target="param-model" title="コピー">
+                    <span class="material-symbols-rounded" style="font-size: 0.95rem;">content_copy</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- アコーディオン: RAWデータ -->
+            <div class="accordion">
+              <details class="raw-details">
+                <summary class="accordion-summary">
+                  <span class="material-symbols-rounded">code</span>
+                  <span>全メタデータ (RAW)</span>
+                  <span class="material-symbols-rounded arrow">expand_more</span>
+                </summary>
+                <div class="accordion-content">
+                  <pre><code id="raw-data-output"></code></pre>
+                </div>
+              </details>
+            </div>
+
+          </div>
+
+          <!-- エラー表示 -->
+          <div class="error-container" id="error-container" style="display: none;">
+            <span class="material-symbols-rounded error-icon">warning</span>
+            <h3>生成メタデータが見つかりませんでした</h3>
+            <p>この画像にはAIの生成情報（プロンプト等）が埋め込まれていないか、SNS等への保存時に自動削除された可能性があります。</p>
+          </div>
+
+        </div>
+      </main>
+
+    </div>
+
+    <!-- コピートースト -->
+    <div class="toast" id="toast">コピーしました</div>
+
+    <!-- ==========================================================================
+         JavaScript Logic (完全自己完結)
+         ========================================================================== -->
+    <script>
+      // --------------------------------------------------------------------------
+      // 1. IndexedDB 履歴管理ロジック
+      // --------------------------------------------------------------------------
+      const DB_NAME = 'AiMetadataViewerDB';
+      const DB_VERSION = 1;
+      const STORE_NAME = 'history';
+      const MAX_HISTORY_ITEMS = 30;
+
+      function openDB() {
+        return new Promise((resolve, reject) => {
+          const request = indexedDB.open(DB_NAME, DB_VERSION);
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => resolve(request.result);
+          request.onupgradeneeded = (event) => {
+            const db = event.target.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+              const store = db.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+              store.createIndex('timestamp', 'timestamp', { unique: false });
+            }
+          };
+        });
+      }
+
+      async function saveToHistory(thumbnail, fileName, parsedData) {
+        try {
+          const db = await openDB();
+          const transaction = db.transaction(STORE_NAME, 'readwrite');
+          const store = transaction.objectStore(STORE_NAME);
+
+          const item = {
+            thumbnail,
+            fileName,
+            parsedData,
+            timestamp: Date.now()
+          };
+
+          store.add(item);
+
+          // 件数制限の処理
+          const index = store.index('timestamp');
+          const countRequest = store.count();
+          
+          countRequest.onsuccess = () => {
+            if (countRequest.result > MAX_HISTORY_ITEMS) {
+              const cursorRequest = index.openCursor();
+              cursorRequest.onsuccess = (e) => {
+                const cursor = e.target.result;
+                if (cursor) {
+                  store.delete(cursor.primaryKey);
+                }
+              };
+            }
+          };
+
+          return new Promise((resolve, reject) => {
+            transaction.oncomplete = () => resolve();
+            transaction.onerror = () => reject(transaction.error);
+          });
+        } catch (e) {
+          console.error('History save failed:', e);
+        }
+      }
+
+      async function getHistory() {
+        try {
+          const db = await openDB();
+          return new Promise((resolve, reject) => {
+            const transaction = db.transaction(STORE_NAME, 'readonly');
+            const store = transaction.objectStore(STORE_NAME);
+            const index = store.index('timestamp');
+            const request = index.openCursor(null, 'prev'); // 降順
+
+            const results = [];
+            request.onsuccess = (event) => {
+              const cursor = event.target.result;
+              if (cursor) {
+                results.push(cursor.value);
+                cursor.continue();
+              } else {
+                resolve(results);
+              }
+            };
+            request.onerror = () => reject(request.error);
+          });
+        } catch (e) {
+          console.error('History fetch failed:', e);
+          return [];
+        }
+      }
+
+      async function deleteHistoryItem(id) {
+        try {
+          const db = await openDB();
+          return new Promise((resolve, reject) => {
+            const transaction = db.transaction(STORE_NAME, 'readwrite');
+            const store = transaction.objectStore(STORE_NAME);
+            const request = store.delete(id);
+            request.onsuccess = () => resolve();
+            request.onerror = () => reject(request.error);
+          });
+        } catch (e) {
+          console.error('Delete history item failed:', e);
+        }
+      }
+
+      async function clearAllHistory() {
+        try {
+          const db = await openDB();
+          return new Promise((resolve, reject) => {
+            const transaction = db.transaction(STORE_NAME, 'readwrite');
+            const store = transaction.objectStore(STORE_NAME);
+            const request = store.clear();
+            request.onsuccess = () => resolve();
+            request.onerror = () => reject(request.error);
+          });
+        } catch (e) {
+          console.error('Clear history failed:', e);
+        }
+      }
+
+      // --------------------------------------------------------------------------
+      // 2. メタデータパースロジック
+      // --------------------------------------------------------------------------
+      async function decompressDeflate(compressedData) {
+        try {
+          const stream = new Blob([compressedData]).stream().pipeThrough(new DecompressionStream('deflate'));
+          const response = new Response(stream);
+          const buffer = await response.arrayBuffer();
+          return new TextDecoder().decode(buffer);
+        } catch (e) {
+          console.error('Deflate decompression failed:', e);
+          return new TextDecoder().decode(compressedData);
+        }
+      }
+
+      async function parsePngChunks(arrayBuffer) {
+        const bytes = new Uint8Array(arrayBuffer);
+        const view = new DataView(arrayBuffer);
+        const metadata = {};
+        
+        if (bytes[0] !== 0x89 || bytes[1] !== 0x50 || bytes[2] !== 0x4E || bytes[3] !== 0x47) {
+          return null; // PNG以外
+        }
+
+        let offset = 8;
+        try {
+          while (offset < bytes.length) {
+            if (offset + 8 > bytes.length) break;
+            
+            const length = view.getUint32(offset);
+            const type = new TextDecoder().decode(bytes.slice(offset + 4, offset + 8));
+            
+            if (offset + 8 + length > bytes.length) break;
+            const data = bytes.slice(offset + 8, offset + 8 + length);
+
+            if (type === 'IEND') break;
+
+            if (type === 'tEXt') {
+              const nullIdx = data.indexOf(0);
+              if (nullIdx !== -1) {
+                const key = new TextDecoder().decode(data.slice(0, nullIdx));
+                const val = new TextDecoder().decode(data.slice(nullIdx + 1));
+                metadata[key] = val;
+              }
+            } else if (type === 'zTXt') {
+              const nullIdx = data.indexOf(0);
+              if (nullIdx !== -1) {
+                const key = new TextDecoder().decode(data.slice(0, nullIdx));
+                const compMethod = data[nullIdx + 1];
+                if (compMethod === 0) {
+                  const compressed = data.slice(nullIdx + 2);
+                  const val = await decompressDeflate(compressed);
+                  metadata[key] = val;
+                }
+              }
+            } else if (type === 'iTXt') {
+              const nullIdx1 = data.indexOf(0);
+              if (nullIdx1 !== -1) {
+                const key = new TextDecoder().decode(data.slice(0, nullIdx1));
+                const isCompressed = data[nullIdx1 + 1] === 1;
+                const compMethod = data[nullIdx1 + 2];
+                let currentOffset = nullIdx1 + 3;
+                
+                const nullIdx2 = data.indexOf(0, currentOffset);
+                if (nullIdx2 !== -1) {
+                  currentOffset = nullIdx2 + 1;
+                  const nullIdx3 = data.indexOf(0, currentOffset);
+                  if (nullIdx3 !== -1) {
+                    currentOffset = nullIdx3 + 1;
+                    const textBytes = data.slice(currentOffset);
+                    if (isCompressed && compMethod === 0) {
+                      const val = await decompressDeflate(textBytes);
+                      metadata[key] = val;
+                    } else {
+                      const val = new TextDecoder().decode(textBytes);
+                      metadata[key] = val;
+                    }
+                  }
+                }
+              }
+            }
+            offset += 12 + length;
+          }
+        } catch (e) {
+          console.error('Error parsing PNG chunks:', e);
+        }
+        return metadata;
+      }
+
+      function parseA1111(parametersText) {
+        if (!parametersText) return null;
+
+        const lines = parametersText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+        if (lines.length === 0) return null;
+
+        let promptLines = [];
+        let negativePromptLines = [];
+        let parameterLine = '';
+        let inNegativePrompt = false;
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          if (line.match(/^(Steps|Steps\s*:)/i)) {
+            parameterLine = line;
+            continue;
+          }
+          if (line.toLowerCase().startsWith('negative prompt:')) {
+            inNegativePrompt = true;
+            negativePromptLines.push(line.substring('negative prompt:'.length).trim());
+            continue;
+          }
+          if (inNegativePrompt) {
+            negativePromptLines.push(line);
+          } else {
+            promptLines.push(line);
+          }
+        }
+
+        const prompt = promptLines.join('\n').trim();
+        const negativePrompt = negativePromptLines.join('\n').trim();
+
+        const params = {};
+        if (parameterLine) {
+          const parts = parameterLine.split(',');
+          let currentKey = '';
+          for (let part of parts) {
+            part = part.trim();
+            const colonIndex = part.indexOf(':');
+            if (colonIndex !== -1) {
+              const key = part.substring(0, colonIndex).trim();
+              const value = part.substring(colonIndex + 1).trim();
+              if (key.match(/^[a-zA-Z0-9\s_]+$/)) {
+                currentKey = key;
+                params[currentKey] = value;
+                continue;
+              }
+            }
+            if (currentKey) {
+              params[currentKey] += ', ' + part;
+            }
+          }
+        }
+
+        const normalizedParams = {
+          steps: params['Steps'] ? parseInt(params['Steps'], 10) : undefined,
+          sampler: params['Sampler'] || undefined,
+          cfgScale: params['CFG scale'] ? parseFloat(params['CFG scale']) : undefined,
+          seed: params['Seed'] || undefined,
+          size: params['Size'] || undefined,
+          model: params['Model'] || undefined,
+          modelHash: params['Model hash'] || undefined,
+          clipSkip: params['Clip skip'] || undefined,
+          denoisingStrength: params['Denoising strength'] || undefined,
+          scheduler: params['Schedule type'] || params['Scheduler'] || undefined,
+        };
+
+        for (const key in params) {
+          const stdKey = key.charAt(0).toLowerCase() + key.slice(1).replace(/\s+/g, '');
+          if (!(stdKey in normalizedParams)) {
+            normalizedParams[stdKey] = params[key];
+          }
+        }
+
+        return {
+          aiType: 'Stable Diffusion (A1111/Forge)',
+          prompt,
+          negativePrompt,
+          parameters: normalizedParams,
+          raw: { parameters: parametersText }
+        };
+      }
+
+      function parseNovelAI(metadata) {
+        let commentObj = {};
+        if (metadata.Comment) {
+          try { commentObj = JSON.parse(metadata.Comment); } catch (e) {}
+        }
+        const prompt = commentObj.prompt || metadata.Description || '';
+        const negativePrompt = commentObj.uc || '';
+        const parameters = {
+          seed: commentObj.seed || undefined,
+          steps: commentObj.steps || undefined,
+          cfgScale: commentObj.scale || undefined,
+          sampler: commentObj.sampler || undefined,
+          size: (commentObj.width && commentObj.height) ? `${commentObj.width}x${commentObj.height}` : undefined,
+          model: commentObj.model || undefined,
+          ucPreset: commentObj.ucPreset !== undefined ? commentObj.ucPreset : undefined,
+          requestType: commentObj.request_type || undefined,
+          noise: commentObj.noise || undefined,
+          strength: commentObj.strength || undefined,
+        };
+        return {
+          aiType: 'NovelAI',
+          prompt,
+          negativePrompt,
+          parameters,
+          raw: metadata
+        };
+      }
+
+      function parseFooocus(metadata) {
+        let commentObj = {};
+        const jsonText = metadata.Comment || metadata.Metadata;
+        if (jsonText) {
+          try { commentObj = JSON.parse(jsonText); } catch (e) {}
+        }
+        const prompt = commentObj.prompt || '';
+        const negativePrompt = commentObj.negative_prompt || '';
+        const parameters = {
+          seed: commentObj.seed || undefined,
+          steps: commentObj.steps || commentObj.image_number || undefined,
+          cfgScale: commentObj.cfg || undefined,
+          sampler: commentObj.sampler || undefined,
+          scheduler: commentObj.scheduler || undefined,
+          size: (commentObj.width && commentObj.height) ? `${commentObj.width}x${commentObj.height}` : undefined,
+          model: commentObj.model || commentObj.base_model || undefined,
+          styles: commentObj.styles ? commentObj.styles.join(', ') : undefined,
+          performance: commentObj.performance || undefined,
+          sharpness: commentObj.sharpness || undefined,
+        };
+        return {
+          aiType: 'Fooocus',
+          prompt,
+          negativePrompt,
+          parameters,
+          raw: commentObj
+        };
+      }
+
+      function findComfyPromptText(promptObj, nodeId) {
+        const node = promptObj[nodeId];
+        if (!node) return '';
+        if (node.inputs && typeof node.inputs.text === 'string') {
+          return node.inputs.text;
+        }
+        if (node.inputs) {
+          for (const key in node.inputs) {
+            const val = node.inputs[key];
+            if (Array.isArray(val) && val.length === 2) {
+              const childId = val[0];
+              const childNode = promptObj[childId];
+              if (childNode) {
+                if (childNode.class_type === 'CLIPTextEncode' || childNode.class_type.includes('CLIPTextEncode')) {
+                  return findComfyPromptText(promptObj, childId);
+                }
+              }
+            }
+          }
+        }
+        return '';
+      }
+
+      function parseComfyUI(metadata) {
+        let promptObj = null;
+        let workflowObj = null;
+
+        if (typeof metadata.prompt === 'string') {
+          try { promptObj = JSON.parse(metadata.prompt); } catch (e) {}
+        } else if (typeof metadata.prompt === 'object') {
+          promptObj = metadata.prompt;
+        }
+
+        if (typeof metadata.workflow === 'string') {
+          try { workflowObj = JSON.parse(metadata.workflow); } catch (e) {}
+        } else if (typeof metadata.workflow === 'object') {
+          workflowObj = metadata.workflow;
+        }
+
+        if (!promptObj) return null;
+
+        let samplerNode = null;
+        for (const id in promptObj) {
+          const node = promptObj[id];
+          if (node.class_type && node.class_type.includes('KSampler')) {
+            samplerNode = node;
+            break;
+          }
+        }
+
+        if (!samplerNode) {
+          for (const id in promptObj) {
+            const node = promptObj[id];
+            if (node.class_type && (
+              node.class_type.includes('Sampler') || 
+              node.class_type.includes('Generator') ||
+              node.class_type.includes('Anima') ||
+              node.class_type.includes('Diffusion')
+            )) {
+              samplerNode = node;
+              break;
+            }
+          }
+        }
+
+        let prompt = '';
+        let negativePrompt = '';
+        let seed = undefined;
+        let steps = undefined;
+        let cfgScale = undefined;
+        let sampler = undefined;
+        let scheduler = undefined;
+        let model = undefined;
+        let size = undefined;
+
+        if (samplerNode && samplerNode.inputs) {
+          const inputs = samplerNode.inputs;
+          seed = inputs.seed !== undefined ? inputs.seed : inputs.noise_seed;
+          steps = inputs.steps;
+          cfgScale = inputs.cfg;
+          sampler = inputs.sampler_name;
+          scheduler = inputs.scheduler;
+
+          if (Array.isArray(inputs.positive)) {
+            prompt = findComfyPromptText(promptObj, inputs.positive[0]);
+          }
+          if (Array.isArray(inputs.negative)) {
+            negativePrompt = findComfyPromptText(promptObj, inputs.negative[0]);
+          }
+        }
+
+        // Checkpoint name loader
+        const models = [];
+        for (const id in promptObj) {
+          const node = promptObj[id];
+          if (node.inputs) {
+            if (node.inputs.ckpt_name) models.push(node.inputs.ckpt_name);
+            if (node.inputs.diffusion_model || node.inputs.model_name) {
+              const name = node.inputs.diffusion_model || node.inputs.model_name;
+              if (typeof name === 'string') models.push(name);
+            }
+          }
+        }
+        if (models.length > 0) {
+          model = [...new Set(models)].join(', ');
+        }
+
+        // Size loader
+        for (const id in promptObj) {
+          const node = promptObj[id];
+          if (node.class_type === 'EmptyLatentImage' && node.inputs) {
+            size = `${node.inputs.width}x${node.inputs.height}`;
+            break;
+          }
+        }
+
+        // Fallback prompt scan
+        if (!prompt) {
+          const textEncodes = [];
+          for (const id in promptObj) {
+            const node = promptObj[id];
+            if (node.class_type === 'CLIPTextEncode' && node.inputs && node.inputs.text) {
+              const isNegativeCandidate = node.inputs.text.toLowerCase().includes('lowres') || 
+                                          node.inputs.text.toLowerCase().includes('bad anatomy') ||
+                                          node.inputs.text.toLowerCase().includes('worst quality');
+              if (isNegativeCandidate) {
+                if (!negativePrompt) negativePrompt = node.inputs.text;
+              } else {
+                textEncodes.push(node.inputs.text);
+              }
+            }
+          }
+          if (textEncodes.length > 0) prompt = textEncodes.join('\n\n');
+        }
+
+        const isAnima = model && model.toLowerCase().includes('anima');
+        const aiType = isAnima ? 'ComfyUI (ANIMA Model)' : 'ComfyUI';
+
+        return {
+          aiType,
+          prompt: prompt.trim(),
+          negativePrompt: negativePrompt.trim(),
+          parameters: { seed, steps, cfgScale, sampler, scheduler, model, size },
+          raw: { prompt: promptObj, workflow: workflowObj }
+        };
+      }
+
+      async function parseImageMetadata(exifTags, fileArrayBuffer = null) {
+        if (!exifTags) return null;
+
+        let rawPngMetadata = {};
+        if (fileArrayBuffer) {
+          const pngChunks = await parsePngChunks(fileArrayBuffer);
+          if (pngChunks) rawPngMetadata = pngChunks;
+        }
+
+        const tags = {};
+        for (const key in exifTags) {
+          if (exifTags[key] && exifTags[key].description) {
+            tags[key] = exifTags[key].description;
+          } else if (exifTags[key] && exifTags[key].value) {
+            tags[key] = Array.isArray(exifTags[key].value) ? exifTags[key].value.join(', ') : exifTags[key].value;
+          }
+        }
+
+        const mergedTags = { ...tags, ...rawPngMetadata };
+
+        const isNovelAI = (mergedTags.Software === 'NovelAI') || 
+                          (mergedTags.Comment && mergedTags.Comment.includes('"ucPreset"') && mergedTags.Comment.includes('"uc"'));
+        if (isNovelAI) return parseNovelAI(mergedTags);
+
+        const isComfyUI = mergedTags.prompt || mergedTags.workflow;
+        if (isComfyUI) return parseComfyUI(mergedTags);
+
+        const isFooocus = (mergedTags.Comment && (mergedTags.Comment.includes('"base_model"') || mergedTags.Comment.includes('"sharpness"'))) ||
+                          (mergedTags.Metadata && mergedTags.Metadata.includes('"base_model"'));
+        if (isFooocus) return parseFooocus(mergedTags);
+
+        const hasParameters = mergedTags.parameters;
+        const hasUserCommentParameters = mergedTags.UserComment && 
+          (mergedTags.UserComment.includes('Steps:') || mergedTags.UserComment.includes('Negative prompt:'));
+
+        if (hasParameters) {
+          return parseA1111(mergedTags.parameters);
+        } else if (hasUserCommentParameters) {
+          return parseA1111(mergedTags.UserComment);
+        }
+
+        if (mergedTags.UserComment) {
+          try {
+            const json = JSON.parse(mergedTags.UserComment);
+            if (json.prompt) {
+              if (json.uc) return parseNovelAI({ Comment: mergedTags.UserComment });
+              if (json.base_model) return parseFooocus({ Comment: mergedTags.UserComment });
+              return {
+                aiType: 'Generic AI (JSON)',
+                prompt: json.prompt || '',
+                negativePrompt: json.negative_prompt || json.uc || '',
+                parameters: json,
+                raw: json
+              };
+            }
+          } catch(e) {}
+
+          const a1111Parsed = parseA1111(mergedTags.UserComment);
+          if (a1111Parsed && (a1111Parsed.prompt || a1111Parsed.parameters.steps)) {
+            return a1111Parsed;
+          }
+        }
+
+        if (mergedTags.Description || mergedTags.Comment) {
+          return {
+            aiType: 'Unknown / Generic',
+            prompt: mergedTags.Description || mergedTags.Comment || '',
+            negativePrompt: '',
+            parameters: mergedTags,
+            raw: mergedTags
+          };
+        }
+
+        return null;
+      }
+
+      // --------------------------------------------------------------------------
+      // 3. UI 処理 & イベントハンドリング
+      // --------------------------------------------------------------------------
+      const sidebar = document.getElementById('sidebar');
+      const openSidebarBtn = document.getElementById('open-sidebar-btn');
+      const closeSidebarBtn = document.getElementById('close-sidebar-btn');
+      const dropZone = document.getElementById('drop-zone');
+      const fileInput = document.getElementById('file-input');
+      const dropPrompt = document.getElementById('drop-prompt');
+      const previewContainer = document.getElementById('preview-container');
+      const imagePreview = document.getElementById('image-preview');
+      const removeImageBtn = document.getElementById('remove-image-btn');
+      const loader = document.getElementById('loader');
+      const resultSection = document.getElementById('result-section');
+      const errorContainer = document.getElementById('error-container');
+
+      const aiTypeBadge = document.getElementById('ai-type');
+      const comfyActions = document.getElementById('comfy-actions');
+      const exportWorkflowBtn = document.getElementById('export-workflow-btn');
+      const promptTagsContainer = document.getElementById('prompt-tags');
+      const promptRawTextarea = document.getElementById('prompt-raw-text');
+      const negTagsContainer = document.getElementById('neg-tags');
+      const negRawTextarea = document.getElementById('neg-raw-text');
+      const negativeCardWrapper = document.getElementById('negative-card-wrapper');
+
+      const paramSeed = document.getElementById('param-seed');
+      const paramSteps = document.getElementById('param-steps');
+      const paramCfg = document.getElementById('param-cfg');
+      const paramSampler = document.getElementById('param-sampler');
+      const paramSize = document.getElementById('param-size');
+      const paramModel = document.getElementById('param-model');
+
+      const rawDataOutput = document.getElementById('raw-data-output');
+      const historyList = document.getElementById('history-list');
+      const clearHistoryBtn = document.getElementById('clear-history-btn');
+      const toast = document.getElementById('toast');
+
+      let currentWorkflow = null;
+
+      // Sidebar Toggle
+      openSidebarBtn.addEventListener('click', () => sidebar.classList.remove('closed'));
+      closeSidebarBtn.addEventListener('click', () => sidebar.classList.add('closed'));
+      if (window.innerWidth < 1024) sidebar.classList.add('closed');
+
+      // Click zone to upload
+      dropZone.addEventListener('click', (e) => {
+        if (e.target !== removeImageBtn && !removeImageBtn.contains(e.target) && !previewContainer.contains(e.target)) {
+          fileInput.click();
+        }
+      });
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) processImageFile(e.target.files[0]);
+      });
+
+      // Drag & Drop
+      dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+      dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) processImageFile(e.dataTransfer.files[0]);
+      });
+
+      removeImageBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        clearViewer();
+      });
+
+      async function processImageFile(file) {
+        clearViewerState();
+        showLoader(true);
+
+        try {
+          const objectUrl = URL.createObjectURL(file);
+          imagePreview.src = objectUrl;
+          dropPrompt.style.display = 'none';
+          previewContainer.style.display = 'flex';
+
+          const arrayBuffer = await file.arrayBuffer();
+          let tags = {};
+          try {
+            tags = window.ExifReader.load(arrayBuffer);
+          } catch (e) {
+            console.warn('ExifReader failed, manual parse fallback:', e);
+          }
+
+          const parsedData = await parseImageMetadata(tags, arrayBuffer);
+          if (parsedData) {
+            displayResults(parsedData);
+            const thumbnail = await createThumbnail(file);
+            await saveToHistory(thumbnail, file.name, parsedData);
+            loadHistory();
+          } else {
+            showError(true);
+          }
+        } catch (err) {
+          console.error(err);
+          showError(true);
+        } finally {
+          showLoader(false);
+        }
+      }
+
+      function displayResults(data) {
+        aiTypeBadge.textContent = data.aiType;
+        
+        currentWorkflow = null;
+        if (data.aiType.includes('ComfyUI') && data.raw) {
+          if (data.raw.workflow || data.raw.prompt) {
+            currentWorkflow = data.raw;
+            comfyActions.style.display = 'block';
+          } else {
+            comfyActions.style.display = 'none';
+          }
+        } else {
+          comfyActions.style.display = 'none';
+        }
+
+        renderTags(data.prompt, promptTagsContainer, 'positive');
+        promptRawTextarea.value = data.prompt;
+
+        if (data.negativePrompt) {
+          negativeCardWrapper.style.display = 'flex';
+          renderTags(data.negativePrompt, negTagsContainer, 'negative');
+          negRawTextarea.value = data.negativePrompt;
+        } else {
+          negativeCardWrapper.style.display = 'none';
+          negTagsContainer.innerHTML = '';
+          negRawTextarea.value = '';
+        }
+
+        const params = data.parameters || {};
+        paramSeed.textContent = params.seed !== undefined ? params.seed : '-';
+        paramSteps.textContent = params.steps !== undefined ? params.steps : '-';
+        paramCfg.textContent = params.cfgScale !== undefined ? params.cfgScale : '-';
+        paramSampler.textContent = params.sampler ? `${params.sampler}${params.scheduler ? ' / ' + params.scheduler : ''}` : '-';
+        paramSize.textContent = params.size !== undefined ? params.size : '-';
+        paramModel.textContent = params.model !== undefined ? params.model : '-';
+
+        rawDataOutput.textContent = JSON.stringify(data.raw, null, 2);
+
+        resultSection.style.display = 'flex';
+        errorContainer.style.display = 'none';
+      }
+
+      function renderTags(promptText, container, type) {
+        container.innerHTML = '';
+        if (!promptText) return;
+
+        const tags = splitPromptToTags(promptText);
+        tags.forEach(tag => {
+          const trimmed = tag.trim();
+          if (trimmed.length === 0) return;
+
+          const badge = document.createElement('span');
+          badge.className = 'tag-badge';
+          badge.textContent = trimmed;
+
+          if (type === 'negative') {
+            badge.classList.add('negative');
+          } else {
+            const category = classifyTag(trimmed);
+            badge.classList.add(category);
+          }
+
+          badge.addEventListener('click', (e) => {
+            e.stopPropagation();
+            copyToClipboard(trimmed, `タグ「${trimmed}」をコピーしました`);
+          });
+          container.appendChild(badge);
+        });
+      }
+
+      function splitPromptToTags(promptStr) {
+        const result = [];
+        let current = '';
+        let bracketLevel = 0;
+
+        for (let i = 0; i < promptStr.length; i++) {
+          const char = promptStr[i];
+          if (char === '(' || char === '[' || char === '{') bracketLevel++;
+          else if (char === ')' || char === ']' || char === '}') bracketLevel = Math.max(0, bracketLevel - 1);
+
+          if ((char === ',' || char === '\n') && bracketLevel === 0) {
+            if (current.trim()) result.push(current.trim());
+            current = '';
+          } else {
+            current += char;
+          }
+        }
+        if (current.trim()) result.push(current.trim());
+        return result;
+      }
+
+      function classifyTag(tag) {
+        const lower = tag.toLowerCase();
+        if (
+          lower.includes('masterpiece') || lower.includes('best quality') ||
+          lower.includes('highly detailed') || lower.includes('hq') ||
+          lower.includes('concept art') || lower.includes('cinematic') ||
+          lower.match(/\b\d+k\b/)
+        ) return 'quality';
+
+        if (
+          lower.match(/\b\d+girls?\b/) || lower.match(/\b\d+boys?\b/) ||
+          lower.match(/\b(solo|1girl|1boy|couple|group|chibi|loli|shota|waifu|husbando)\b/) ||
+          lower.includes('woman') || lower.includes('man') || lower.includes('girl') || lower.includes('boy')
+        ) return 'character';
+
+        if (
+          lower.includes('hair') || lower.includes('eyes') || lower.includes('skin') ||
+          lower.includes('face') || lower.includes('breast') || lower.includes('body') ||
+          lower.includes('smile') || lower.includes('blush') || lower.includes('look at viewer')
+        ) return 'body';
+
+        if (
+          lower.includes('dress') || lower.includes('skirt') || lower.includes('shirt') ||
+          lower.includes('socks') || lower.includes('pants') || lower.includes('hat') ||
+          lower.includes('shoes') || lower.includes('uniform') || lower.includes('armor') ||
+          lower.includes('jacket') || lower.includes('swimsuit') || lower.includes('ribbon')
+        ) return 'clothing';
+
+        if (
+          lower.includes('sky') || lower.includes('forest') || lower.includes('indoors') ||
+          lower.includes('outdoors') || lower.includes('city') || lower.includes('room') ||
+          lower.includes('sea') || lower.includes('beach') || lower.includes('sunset') ||
+          lower.includes('background') || lower.includes('nature') || lower.includes('tree')
+        ) return 'scene';
+
+        return 'general';
+      }
+
+      function showLoader(show) { loader.style.display = show ? 'flex' : 'none'; }
+      function showError(show) {
+        errorContainer.style.display = show ? 'flex' : 'none';
+        if (show) resultSection.style.display = 'none';
+      }
+      function clearViewerState() {
+        resultSection.style.display = 'none';
+        errorContainer.style.display = 'none';
+        comfyActions.style.display = 'none';
+        currentWorkflow = null;
+      }
+      function clearViewer() {
+        clearViewerState();
+        dropPrompt.style.display = 'flex';
+        previewContainer.style.display = 'none';
+        imagePreview.src = '';
+        fileInput.value = '';
+      }
+
+      function createThumbnail(file) {
+        return new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+              const canvas = document.createElement('canvas');
+              const MAX_WIDTH = 90;
+              const MAX_HEIGHT = 90;
+              let width = img.width;
+              let height = img.height;
+              if (width > height) {
+                if (width > MAX_WIDTH) { height *= MAX_WIDTH / width; width = MAX_WIDTH; }
+              } else {
+                if (height > MAX_HEIGHT) { width *= MAX_HEIGHT / height; height = MAX_HEIGHT; }
+              }
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, width, height);
+              resolve(canvas.toDataURL('image/jpeg', 0.55));
+            };
+            img.src = e.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function copyToClipboard(text, successMsg = 'コピーしました') {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(successMsg);
+        }).catch(err => console.error(err));
+      }
+
+      function showToast(message) {
+        toast.textContent = message;
+        toast.classList.add('show');
+        if (window.toastTimer) clearTimeout(window.toastTimer);
+        window.toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+      }
+
+      document.getElementById('copy-prompt-btn').addEventListener('click', () => {
+        copyToClipboard(promptRawTextarea.value, 'プロンプトをすべてコピーしました');
+      });
+
+      document.getElementById('copy-neg-btn').addEventListener('click', () => {
+        copyToClipboard(negRawTextarea.value, 'ネガティブプロンプトをコピーしました');
+      });
+
+      document.querySelectorAll('.copy-param-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const targetId = btn.getAttribute('data-copy-target');
+          const valueEl = document.getElementById(targetId);
+          if (valueEl && valueEl.textContent && valueEl.textContent !== '-') {
+            copyToClipboard(valueEl.textContent, `${btn.parentElement.previousElementSibling.textContent} をコピーしました`);
+          }
+        });
+      });
+
+      exportWorkflowBtn.addEventListener('click', () => {
+        if (!currentWorkflow) return;
+        const exportData = currentWorkflow.workflow || currentWorkflow.prompt;
+        if (!exportData) return;
+        const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'comfyui_workflow.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('ワークフローを保存しました');
+      });
+
+      // Load & Render History
+      async function loadHistory() {
+        const history = await getHistory();
+        historyList.innerHTML = '';
+        if (history.length === 0) {
+          historyList.innerHTML = '<div class="empty-history">履歴はありません</div>';
+          return;
+        }
+
+        history.forEach(item => {
+          const el = document.createElement('div');
+          el.className = 'history-item';
+          const modelName = item.parsedData.parameters.model || item.parsedData.aiType;
+          const dateStr = new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+          el.innerHTML = `
+            <img src="${item.thumbnail}" class="history-thumb" />
+            <div class="history-info">
+              <div class="history-filename" title="${item.fileName}">${item.fileName}</div>
+              <div class="history-meta">
+                <span>${item.parsedData.aiType.split(' ')[0]}</span>
+                <span>•</span>
+                <span>${dateStr}</span>
+              </div>
+            </div>
+            <button class="history-item-del-btn" title="削除">
+              <span class="material-symbols-rounded" style="font-size: 1.1rem;">delete</span>
+            </button>
+          `;
+
+          el.addEventListener('click', (e) => {
+            if (e.target.closest('.history-item-del-btn')) return;
+            clearViewerState();
+            imagePreview.src = item.thumbnail;
+            dropPrompt.style.display = 'none';
+            previewContainer.style.display = 'flex';
+            displayResults(item.parsedData);
+            if (window.innerWidth < 1024) sidebar.classList.add('closed');
+          });
+
+          const delBtn = el.querySelector('.history-item-del-btn');
+          delBtn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            await deleteHistoryItem(item.id);
+            loadHistory();
+          });
+
+          historyList.appendChild(el);
+        });
+      }
+
+      clearHistoryBtn.addEventListener('click', async () => {
+        if (confirm('閲覧履歴をすべて削除しますか？')) {
+          await clearAllHistory();
+          loadHistory();
+        }
+      });
+
+      // Init
+      loadHistory();
+    </script>
+  </body>
+</html>
